@@ -8,7 +8,7 @@ import qs.services
 
 // Updating kirin (services/Updates.qml): the versions, what's new, the
 // update itself; on NixOS with kirin's module also the system's settings
-// (one-click system update, cleaning up old systems), hidden
+// (one-click system update, cleaning up after it), hidden
 // elsewhere.
 ColumnLayout {
     id: root
@@ -317,34 +317,11 @@ ColumnLayout {
 
         SettingsRow {
             icon: "cleaning_services"
-            title: "Clean up old systems"
-            subtitle: "After updating, keep only the last ones (the boot menu's), and free the space the rest take."
+            title: "Clean up after updating"
+            subtitle: `Then keep only the last ${Config.storage.keep} systems and free the space the rest take (Settings → Storage).`
             trailing: ToggleSwitch {
                 checked: Config.update.cleanup
                 onToggled: checked => Config.update.cleanup = checked
-            }
-
-            SegmentedButtons {
-                visible: Config.update.cleanup
-                current: Config.update.keep
-                options: [3, 5, 10].map(n => ({
-                            value: n,
-                            label: `Keep ${n}`
-                        }))
-                onSelected: value => Config.update.keep = value
-            }
-        }
-
-        SettingsRow {
-            icon: "delete_sweep"
-            title: "Clean up now"
-            subtitle: root.u.cleaning ? "Cleaning up…" : root.u.cleanupResult || `Keep the last ${Config.update.keep} systems, free the rest.`
-            trailing: FilledButton {
-                enabled: !root.u.cleaning
-                opacity: enabled ? 1 : 0.4
-                icon: "delete_sweep"
-                text: "Clean up"
-                onClicked: root.u.cleanupNow()
             }
         }
     }

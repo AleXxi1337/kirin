@@ -5,13 +5,15 @@
 #                          switches to the system, then cleans up old ones
 #                          (if asked). Sleep is held off meanwhile.
 #   kirin-cleanup.service  keeps the last N systems (the boot menu's), and
-#                          collects the garbage in the store.
+#                          collects the garbage in the store: every week
+#                          on its own (kirin-cleanup.timer), and from
+#                          Settings → Storage.
 #
 # With "One-click system update" on (Settings → Update; /var/lib/kirin/auto-update,
 # set through `pkexec kirin-auto-update on|off`, so a password once), the
 # user may start them without a password (polkit): the Update button does,
 # nothing starts them on its own. Off, kirin shows the commands instead.
-# Their settings (cleanup, how many systems to keep) are the
+# Their settings (cleanup after updating, how many systems to keep) are the
 # user's, in ~/.config/kirin/config.json (update.*): a flag and a number,
 # checked here.
 #
@@ -35,7 +37,8 @@ let
     read_setting() { jq -r "$1" "$conf" 2>/dev/null || true; }
     # (jq's // takes false for missing: compared instead.)
     cleanup=$(read_setting '.update.cleanup != false')
-    keep=$(read_setting '.update.keep // 5')
+    # Settings → Storage (5, 10 or 15; before it, update.keep).
+    keep=$(read_setting '.storage.keep // .update.keep // 5')
     case "$keep" in "" | *[!0-9]*) keep=5 ;; esac
     [ "$keep" -lt 1 ] && keep=1
     [ "$keep" -gt 50 ] && keep=50
@@ -133,6 +136,15 @@ in
   config = lib.mkIf cfg.enable {
     systemd.services.kirin-update = service "updating the system" updateScript;
     systemd.services.kirin-cleanup = service "cleaning up old systems" cleanupScript;
+    # Every week; one missed (the laptop off) runs at the next start.
+    systemd.timers.kirin-cleanup = {
+      wantedBy = [ "timers.target" ];
+      timerConfig = {
+        OnCalendar = "weekly";
+        Persistent = true;
+        RandomizedDelaySec = "1h";
+      };
+    };
 
     systemd.tmpfiles.rules = [ "d /var/lib/kirin 0755 root root -" ];
 

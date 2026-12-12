@@ -197,7 +197,7 @@ Item {
         anchors.fill: parent
         clip: true
         visible: false
-        layer.enabled: true
+        layer.enabled: root.blurred && Idle.screenAwake(root.screen)
 
         Image {
             id: picture
@@ -222,11 +222,11 @@ Item {
         // power profile.
         Loader {
             anchors.fill: picture
-            active: root.blurred && Wallpaper.isVideo(Wallpaper.displayed)
+            active: root.blurred && Idle.screenAwake(root.screen) && Wallpaper.isVideo(Wallpaper.displayed)
             source: Wallpaper.sharedPlayers ? "../background/SharedVideoLayer.qml" : "../background/VideoLayer.qml"
             onLoaded: {
                 item.path = Qt.binding(() => Wallpaper.displayed);
-                item.playing = Qt.binding(() => Wallpaper.videosAllowed);
+                item.playing = Qt.binding(() => Wallpaper.videosAllowed && Idle.screenAwake(root.screen));
             }
         }
     }
@@ -235,7 +235,7 @@ Item {
     // password stage, out again for the clock and while unlocking.
     MultiEffect {
         anchors.fill: parent
-        visible: root.fx > 0
+        visible: root.fx > 0 && Idle.screenAwake(root.screen)
         opacity: root.fx
         source: wallpaper
         autoPaddingEnabled: false
@@ -319,7 +319,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: UPower.onBattery ? `battery_${Math.round(parent.level * 6)}_bar` : "battery_charging_full"
                 fill: true
-                size: 18
+                size: Theme.px(18)
                 rotation: 90
                 color: root.inkDim
             }
@@ -454,7 +454,7 @@ Item {
 
                     Item {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Theme.sp(22)
+                        width: Theme.px(22)
                         height: width
 
                         SymbolIcon {
@@ -476,7 +476,7 @@ Item {
                             anchors.centerIn: parent
                             text: "music_note"
                             fill: true
-                            size: Theme.sp(20)
+                            size: Theme.px(20)
                             color: root.ink
                         }
                     }
@@ -518,7 +518,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "lock"
                 fill: true
-                size: 24
+                size: Theme.px(24)
                 color: root.ink
             }
 
@@ -576,7 +576,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: Qt.formatTime(clock.date, "HH:mm")
                 font.family: root.clockFamily
-                font.pixelSize: Math.round(Theme.sp(88))
+                font.pixelSize: Theme.px(88)
                 font.variableAxes: ({ ROND: 100, wght: 600, opsz: 144 })
                 font.features: {
                     "tnum": 1
@@ -618,7 +618,7 @@ Item {
                     y: login.lift(faceStage.progress)
                 }
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Theme.sp(88)
+                width: Theme.px(88)
                 height: width
                 radius: width / 2
                 color: Theme.m3primaryContainer
@@ -699,8 +699,8 @@ Item {
                 id: field
 
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: Theme.sp(240)
-                height: Theme.sp(36)
+                width: Theme.px(240)
+                height: Theme.px(36)
                 radius: height / 2
                 color: Qt.alpha("white", root.ctx.checking ? 0.12 : 0.18)
                 border.width: 1
@@ -788,7 +788,7 @@ Item {
                     anchors.right: trailing.left
                     anchors.rightMargin: Theme.sp(6)
                     anchors.verticalCenter: parent.verticalCenter
-                    height: 8
+                    height: Theme.px(8)
                     clip: true
                     opacity: root.ctx.checking ? 0.5 : 1
 
@@ -802,10 +802,10 @@ Item {
                             required property int index
                             readonly property bool on: index < root.ctx.buffer.length
 
-                            x: index * 13
-                            width: 8
-                            height: 8
-                            radius: 4
+                            x: index * Theme.px(13)
+                            width: Theme.px(8)
+                            height: Theme.px(8)
+                            radius: Theme.px(8) / 2
                             color: root.ink
                             scale: on ? 1 : 0
                             opacity: on ? 1 : 0
@@ -837,13 +837,13 @@ Item {
                         visible: root.ctx.capsLock
                         anchors.verticalCenter: parent.verticalCenter
                         text: "keyboard_capslock_badge"
-                        size: 18
+                        size: Theme.px(18)
                         color: root.inkDim
                     }
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: field.height - Theme.sp(8)
+                        width: field.height - Theme.px(8)
                         height: width
                         radius: width / 2
                         color: Qt.alpha("white", 0.2)
@@ -864,7 +864,7 @@ Item {
                         MaterialIcon {
                             anchors.centerIn: parent
                             text: root.ctx.checking ? "progress_activity" : "arrow_forward"
-                            size: 18
+                            size: Theme.px(18)
                             color: root.ink
 
                             RotationAnimation on rotation {

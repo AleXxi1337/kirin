@@ -327,9 +327,28 @@ A few keys:
 | Alt+Tab | Switch windows |
 | Super+1…0 | Workspaces |
 | Super+Ctrl+Shift+T | Tiling ↔ windows mode |
-| Print, Shift+Print | Screenshot of an area, of the screen |
+| Print, Shift+Print | Screenshot of an area/window, of the screen |
+
+Screenshots use kirin's `scripts/screenshot.py`: press Print, then click a
+window or drag an area; Escape/right-click cancels. The selection preview follows
+the window rounding; its crop trims one outer logical pixel to remove desktop
+fringes. Window captures include kirin's titlebar
+and border, exclude shadows, and use transparent PNG corners from the window's
+rounding and rounding power. The image is saved in `~/Pictures/Screenshots` and
+copied to the clipboard. Shift+Print captures the focused output. Window bounds
+come from the `kirin-bars` plugin, so rebuild it after updating this feature.
+Captures use the composited desktop: overlapping windows remain visible.
+
 
 All of them can be changed in Settings → Shortcuts.
+
+Settings → Applications chooses the apps that open links, folders, text,
+PDFs, images, video and audio, and the terminal used by the shortcut and
+console apps. Choices are saved as user XDG preferences across rebuilds.
+Settings → Printers manages CUPS printers, drivers, queues and printing
+preferences; adding, configuring and removing printers uses the system's
+authorization mechanism. Settings → Storage shows disk use, caches and
+the retained NixOS generations.
 
 ## Updating
 
@@ -350,6 +369,66 @@ checks once a day too, with a notification and a dot on the bar's gear.
 If Hyprland or the titlebar plugin changed, log out and in again.
 Changes of yours in `~/.kirin` hold the update until you commit or stash
 them (Settings → Update has a Stash button).
+
+### Manual upgrade from an early version
+
+Upgrade both the system and the checkout: new shell files need the new
+packages, CLI, Qt modules and titlebar plugin. Reloading the shell alone
+does not upgrade those components.
+
+The commands below use the original template's `/etc/nixos#kirin`. If your
+flake is elsewhere, or your configuration has another name, substitute
+those values. When available, `cat /etc/kirin/system.json` shows the
+configured `flake` and `host`; otherwise list the names with
+`nix eval --json /etc/nixos#nixosConfigurations --apply builtins.attrNames`.
+The kirin input should be `github:AleXxi1337/kirin`, without making its
+nixpkgs follow the system's.
+
+1. Check for local changes first:
+
+   ```sh
+   git -C ~/.kirin status --short
+   ```
+
+   If anything is listed, commit it or stash it before proceeding. Keep
+   those changes until you have checked whether they still need applying
+   to the new version.
+
+2. Update the system input and rebuild, before loading the new shell:
+
+   ```sh
+   sudo nix flake update kirin --flake /etc/nixos
+   sudo nixos-rebuild switch --flake /etc/nixos#kirin
+   ```
+
+3. Update the checkout to the revision installed by that rebuild, and
+   create the new links and desktop-file index:
+
+   ```sh
+   git -C ~/.kirin fetch origin
+   git -C ~/.kirin merge --ff-only "$(jq -er '.rev' /etc/kirin/system.json)"
+   kirin init
+   ```
+
+   If `~/.kirin` was copied offline and has no Git history, preserve that
+   folder under another name and clone the repository instead; do not
+   force a merge or discard the old folder. `kirin init` moves existing
+   files that conflict with new links into its state directory's
+   `backup/<timestamp>` folder.
+
+4. If you previously built a local titlebar plugin, switch back to the
+   matching system plugin:
+
+   ```sh
+   kirin plugins --reset
+   ```
+
+   To keep a custom plugin build instead, use `kirin plugins --build`
+   after updating the checkout.
+
+5. Save your work and reboot, so Hyprland starts with the matching plugin
+   and the shell gets the new environment. Existing settings in
+   `~/.config/kirin/config.json` are kept.
 
 ## Changing kirin
 

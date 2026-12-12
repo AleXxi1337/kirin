@@ -162,6 +162,7 @@ Item {
         }
 
         ValueSlider {
+            track: 16
             anchors.left: muteButton.right
             anchors.leftMargin: Theme.sp(8)
             anchors.right: label.left
@@ -627,6 +628,7 @@ Item {
                             }
 
                             ValueSlider {
+                                track: 16
                                 anchors.left: sfxMute.right
                                 anchors.leftMargin: Theme.sp(8)
                                 anchors.right: sfxLabel.left

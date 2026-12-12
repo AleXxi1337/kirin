@@ -34,6 +34,11 @@ Scope {
             source: "pages/InputPage.qml"
         },
         {
+            label: "Applications",
+            icon: "apps",
+            source: "pages/ApplicationsPage.qml"
+        },
+        {
             label: "Shortcuts",
             icon: "keyboard_command_key",
             source: "pages/ShortcutsPage.qml"
@@ -59,6 +64,11 @@ Scope {
             source: "pages/MediaPage.qml"
         },
         {
+            label: "Printers",
+            icon: "print",
+            source: "pages/PrintersPage.qml"
+        },
+        {
             label: "Power",
             icon: "battery_charging_full",
             source: "pages/PowerPage.qml"
@@ -72,6 +82,11 @@ Scope {
             label: "Launcher",
             icon: "search",
             source: "pages/LauncherPage.qml"
+        },
+        {
+            label: "Storage",
+            icon: "hard_drive",
+            source: "pages/StoragePage.qml"
         },
         {
             label: "Update",

@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -47,6 +48,64 @@ def _link_home(quiet: bool = False) -> None:
         console.print(f"Moved {len(result.moved)} files in the way aside to {result.backup_dir}", soft_wrap=True)
     if not quiet or result.made or result.removed:
         console.print(f"Links: {result.made} made, {result.kept} in place, {result.removed} stale removed")
+    _index_applications()
+    _home_folders()
+    _folders_in_files()
+
+
+def _folders_in_files() -> None:
+    # Folders open in Files, for apps in a sandbox of their own too (Steam's
+    # on NixOS doesn't see /etc/xdg/mimeapps.list, the module's default):
+    # in ~/.config/mimeapps.list, unless it names an app for them already.
+    if shutil.which("xdg-mime") is None or shutil.which("nautilus") is None:
+        return
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    try:
+        text = (config / "mimeapps.list").read_text()
+    except OSError:
+        text = ""
+    section = ""
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            section = line
+        elif section == "[Default Applications]" and line.split("=", 1)[0].strip() == "inode/directory":
+            return
+    subprocess.run(["xdg-mime", "default", "org.gnome.Nautilus.desktop", "inode/directory"], check=False)
+
+
+def _home_folders() -> None:
+    # Documents, Downloads, Music, Pictures, Videos (the system's
+    # user-dirs.defaults): made if missing, and ~/.config/user-dirs.dirs
+    # says where they are. Files' sidebar gets them when it has no
+    # bookmarks yet (a user's own are left alone).
+    if shutil.which("xdg-user-dirs-update") is None:
+        return
+    subprocess.run(["xdg-user-dirs-update"], check=False)
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    bookmarks = config / "gtk-3.0" / "bookmarks"
+    if bookmarks.exists():
+        return
+    lines = []
+    for name in ("DOCUMENTS", "DOWNLOAD", "MUSIC", "PICTURES", "VIDEOS"):
+        found = subprocess.run(["xdg-user-dir", name], capture_output=True, text=True, check=False).stdout.strip()
+        folder = Path(found) if found else None
+        if folder and folder != Path.home() and folder.is_dir():
+            lines.append(folder.as_uri())
+    if lines:
+        bookmarks.parent.mkdir(parents=True, exist_ok=True)
+        bookmarks.write_text("\n".join(lines) + "\n")
+
+
+def _index_applications() -> None:
+    # The types kirin's apps open (their desktop files' MimeType), for GIO:
+    # without ~/.local/share/applications/mimeinfo.cache, Files and the
+    # portals see no app for a type that has no default (music, say).
+    tool = shutil.which("update-desktop-database")
+    if tool is None:
+        return
+    data = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    subprocess.run([tool, "-q", str(data / "applications")], check=False)
 
 
 @app.command(
@@ -151,6 +210,27 @@ def plugins_command(build: bool, reset: bool) -> None:
 @app.command(name="restart", description="Restart the shell (Quickshell)", alias="rs")
 def restart_command() -> None:
     _restart_shell()
+
+
+@app.command(
+    name="view",
+    description="Open a photo or a video in kirin's viewer",
+    alias="v",
+    flags=[Flag(name="file", description="The file", type=str)],
+)
+def view_command(file: str) -> None:
+    # Its own Quickshell process (config/quickshell/kirin-viewer), the file
+    # passed as KIRIN_VIEW; not waited for.
+    env = ShellService._env()
+    env["KIRIN_VIEW"] = str(Path(file).expanduser().resolve())
+    subprocess.Popen(
+        ["qs", "-c", "kirin-viewer"],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
 
 
 @app.command(name="lock", description="Lock the screen", alias="l")

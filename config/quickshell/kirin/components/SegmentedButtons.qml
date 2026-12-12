@@ -25,8 +25,8 @@ Row {
             readonly property bool first: index === 0
             readonly property bool last: index === root.options.length - 1
 
-            implicitWidth: Math.max(content.implicitWidth + Theme.sp(24), 88)
-            implicitHeight: Math.max(40, content.implicitHeight + Theme.sp(16))
+            implicitWidth: Math.max(content.implicitWidth + Theme.sp(24), Theme.px(72))
+            implicitHeight: Math.max(Theme.px(40), content.implicitHeight + Theme.sp(16))
             color: active ? Theme.m3secondaryContainer : "transparent"
             border.width: 1
             border.color: Theme.m3outline
@@ -48,7 +48,7 @@ Row {
                 MaterialIcon {
                     visible: segment.active
                     text: "check"
-                    size: 18
+                    size: Theme.px(18)
                     color: Theme.m3onSecondaryContainer
                     anchors.verticalCenter: parent.verticalCenter
                 }

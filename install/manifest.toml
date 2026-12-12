@@ -19,23 +19,52 @@ nixos = [
   # Brightness, screenshots, clipboard
   "brightnessctl",
   "grimblast",
+  "grim",
+  "slurp",
+  "hyprpicker",
+  "python3",
   "wl-clipboard",
   "cliphist",
   # Launcher search
   "fd",
   "fzf",
-  # Disks, permission prompts, opening files, notifications
+  # Disks, opening files, notifications (permission prompts: kirin's own)
   "udiskie",
-  "polkit_gnome",
   "xdg-utils",
+  "xdg-terminal-exec",
+  # The types kirin's apps open, for Files (`kirin init` indexes them)
+  "desktop-file-utils",
+  # The home folders: Documents, Downloads… (`kirin init` makes them)
+  "xdg-user-dirs",
   "libnotify",
   "glib",
+  "cups-filters",
   "jq",
   # The checkout in ~/.kirin
   "git",
   # Apps the keys open (hypr/modules/programs.lua)
   "kitty",
+  "fastfetch",
   "nautilus",
+  # Archives: Files compresses and extracts on its own; these open them
+  # (zip, tar, 7z, rar…: their types are File Roller's desktop file's),
+  # 7-Zip for the formats libarchive can't read in full (RAR 5, say)
+  "file-roller",
+  "_7zz",
+  # What takes the disk's room (Disk Usage Analyzer)
+  "baobab",
+  # Text, configs and code, in kitty (nix/module.nix: the types it opens)
+  "neovim",
+  # Files' previews (thumbnailers) beyond the images it reads itself:
+  # videos and music's covers, HEIC (phones' photos) and AVIF, PDF (with
+  # Papers, its viewer), fonts
+  "ffmpegthumbnailer",
+  "libheif",
+  "libavif",
+  "papers",
+  "gnome-font-viewer",
+  # GTK 3 apps in libadwaita's look (kirin's colours: services/Gtk.qml)
+  "adw-gtk3",
   # Icons, cursor, sounds
   "colloid-icon-theme",
   "bibata-cursors",
@@ -70,9 +99,38 @@ source = "config/quickshell/kirin"
 target = ".config/quickshell/kirin"
 mode = "dir"
 
+# The viewer (photos and videos, `kirin view`): its own Quickshell config.
+[[links]]
+source = "config/quickshell/kirin-viewer"
+target = ".config/quickshell/kirin-viewer"
+mode = "dir"
+
+# The terminal: kitty.conf includes kirin.conf, which kirin writes there.
+[[links]]
+source = "config/kitty"
+target = ".config/kitty"
+mode = "files"
+
+# btop's settings (it writes them back on quitting: into the checkout).
+[[links]]
+source = "config/btop"
+target = ".config/btop"
+mode = "files"
+
 [[links]]
 source = "config/hypr"
 target = ".config/hypr"
+mode = "files"
+
+# GTK: gtk.css imports the colours kirin writes next to it (kirin.css).
+[[links]]
+source = "config/gtk-3.0"
+target = ".config/gtk-3.0"
+mode = "files"
+
+[[links]]
+source = "config/gtk-4.0"
+target = ".config/gtk-4.0"
 mode = "files"
 
 [[links]]

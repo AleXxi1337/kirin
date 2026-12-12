@@ -63,6 +63,14 @@ Singleton {
                     suffix: "← → ↑ ↓"
                 },
                 {
+                    id: "drag_window",
+                    title: "Move the window by dragging",
+                    icon: "drag_pan",
+                    keys: "SUPER",
+                    mods: true,
+                    suffix: "Left click"
+                },
+                {
                     id: "window_mode",
                     title: "Switch between tiling and windows mode",
                     icon: "dashboard",
@@ -152,7 +160,7 @@ Singleton {
             items: [
                 {
                     id: "screenshot_area",
-                    title: "Screenshot of an area",
+                    title: "Screenshot of an area or window",
                     icon: "screenshot_region",
                     keys: "Print"
                 },
@@ -226,7 +234,8 @@ Singleton {
             workspace_go: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
             workspace_move: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"],
             wheel_workspaces: ["mouse_down", "mouse_up"],
-            wheel_columns: ["mouse_down", "mouse_up"]
+            wheel_columns: ["mouse_down", "mouse_up"],
+            drag_window: ["mouse:272"]
         })
 
     function normalize(keys: string): string {

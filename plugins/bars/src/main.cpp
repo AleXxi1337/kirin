@@ -85,6 +85,40 @@ static int refreshLuaBars(lua_State*) {
     return 0;
 }
 
+// Composited bounds, without shadows: includes kirin's server-side titlebar.
+static int screenshotWindows(lua_State* L) {
+    lua_newtable(L);
+    int index = 1;
+    for (auto& window : Desktop::windowState()->windows()) {
+        if (!window->mapped() || window->isHidden())
+            continue;
+        const auto position = window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + window->presentation().floatingOffset();
+        const auto size = window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+        const auto border = window->presentation().borderSize();
+        CBox box{position.x - border, position.y - border, size.x + 2 * border, size.y + 2 * border};
+        for (auto& ref : g_pGlobalState->bars) {
+            if (const auto bar = ref.lock(); bar && bar->getOwner() == window) {
+                box = bar->screenshotBox();
+                break;
+            }
+        }
+        lua_newtable(L);
+        const auto number = [L](const char* key, double value) {
+            lua_pushnumber(L, value);
+            lua_setfield(L, -2, key);
+        };
+        number("x", box.x); number("y", box.y);
+        number("width", box.w); number("height", box.h);
+        number("radius", window->presentation().rounding() + border);
+        number("power", window->presentation().roundingPower());
+        const auto address = std::format("0x{:x}", reinterpret_cast<uintptr_t>(window.get()));
+        lua_pushstring(L, address.c_str());
+        lua_setfield(L, -2, "address");
+        lua_rawseti(L, -2, index++);
+    }
+    return 1;
+}
+
 static int newLuaButton(lua_State* L) {
     if (!lua_istable(L, 1))
         return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon, action }");
@@ -240,6 +274,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "add_button", ::newLuaButton);
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "clear_buttons", ::clearLuaButtons);
     HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "refresh", ::refreshLuaBars);
+    HyprlandAPI::addLuaFunction(PHANDLE, "hyprbars", "screenshot_windows", ::screenshotWindows);
 
     static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
     static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });

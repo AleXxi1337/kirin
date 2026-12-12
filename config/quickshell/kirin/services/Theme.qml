@@ -65,6 +65,7 @@ Singleton {
                 on_tertiary: root.m3onTertiary,
                 error: root.m3error,
                 on_error: root.m3onError,
+                surface: root.m3surface,
                 surface_container: root.m3surfaceContainer,
                 on_surface: root.m3onSurface,
                 outline_variant: root.m3outlineVariant
@@ -288,11 +289,19 @@ Singleton {
 
     readonly property string clockFamily: clockLoader.status === FontLoader.Ready ? clockLoader.name : font.family
 
-    // Body text is 10.5pt (14px at 96 dpi) by default; the type scale follows
+    // The type scale is written for 10.5pt body text (14px at 96 dpi), and
+    // follows the font size setting (8.5pt by default).
     // the font size setting.
-    readonly property real fontScale: Math.max(6, Config.appearance.fontSize || 10.5) / 10.5
-    readonly property real spacingScale: Math.max(0, Config.appearance.spacing ?? 1)
-    readonly property real roundingScale: Math.max(0, Config.appearance.rounding ?? 1)
+    readonly property real fontScale: Math.max(6, Config.appearance.fontSize || 8.5) / 10.5
+    readonly property real spacingScale: Math.max(0, Config.appearance.spacing ?? 0.8)
+    readonly property real roundingScale: Math.max(0, Config.appearance.rounding ?? 0.75)
+
+    // A control's size (a button's height, an icon) of `n` px at 10.5pt,
+    // scaled with the text: smaller text, smaller controls, so they keep
+    // to the text as the launcher's do.
+    function px(n: real): int {
+        return Math.round(n * fontScale);
+    }
 
     // A padding/gap of `n` px at 100%, scaled by the spacing setting.
     function sp(n: real): int {

@@ -12,8 +12,8 @@ Rectangle {
     readonly property color ink: danger ? Theme.m3onError : Theme.m3onSecondaryContainer
     signal clicked
 
-    implicitWidth: content.implicitWidth + (icon ? 40 : 48)
-    implicitHeight: Math.max(40, content.implicitHeight + Theme.sp(16))
+    implicitWidth: content.implicitWidth + Theme.px(icon ? 40 : 48)
+    implicitHeight: Math.max(Theme.px(40), content.implicitHeight + Theme.sp(16))
     radius: height / 2
     color: danger ? Theme.m3error : Theme.m3secondaryContainer
 
@@ -26,7 +26,7 @@ Rectangle {
         MaterialIcon {
             visible: root.icon
             text: root.icon
-            size: 18
+            size: Theme.px(18)
             color: root.ink
             anchors.verticalCenter: parent.verticalCenter
         }

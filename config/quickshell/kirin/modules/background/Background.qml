@@ -38,28 +38,49 @@ Variants {
             right: true
         }
 
-        property Item shown
+        // At most one working slide and one incoming transition.
+        property Item shown: null
+        property Item pending: null
+
+        function reject(slide: Item): void {
+            if (pending !== slide)
+                return;
+            pending = null;
+            slide.destroy();
+        }
+
+        function commit(slide: Item): void {
+            if (pending !== slide)
+                return;
+            const previous = shown;
+            shown = slide;
+            pending = null;
+            if (previous)
+                previous.destroy();
+            Wallpaper.transitionDone();
+        }
 
         function show(path: string): void {
+            if (pending) {
+                const old = pending;
+                pending = null;
+                old.destroy();
+            }
             if (!path) {
                 if (shown)
                     shown.destroy();
                 shown = null;
+                Wallpaper.transitionDone();
                 return;
             }
-            // The very first wallpaper just fades in; later ones use the configured transition.
-            const type = shown ? Config.wallpaper.transition.type : "fade";
-            shown = slideComponent.createObject(win.contentItem, {
+            pending = slideComponent.createObject(win.contentItem, {
                 path,
                 file: Wallpaper.isVideo(path) ? Wallpaper.imageFor(path) : Wallpaper.fileFor(path),
-                type
+                type: shown ? Config.wallpaper.transition.type : "fade"
             });
-            // A video's first frame may still be being made: the slide waits
-            // for it (nothing to reveal before).
-            if (Wallpaper.isVideo(path))
-                shown.file = Qt.binding(() => Wallpaper.imageFor(path));
+            if (pending && Wallpaper.isVideo(path))
+                pending.file = Qt.binding(() => Wallpaper.imageFor(path));
         }
-
 
         Component.onCompleted: show(Wallpaper.displayed)
 
@@ -133,6 +154,10 @@ Variants {
                         cache: true
 
                         onStatusChanged: {
+                            if (status === Image.Error) {
+                                Qt.callLater(() => win.reject(slide));
+                                return;
+                            }
                             if (status !== Image.Ready)
                                 return;
                             slide.loaded = true;
@@ -210,15 +235,19 @@ Variants {
                     easing.type: slide.easing
                 }
 
-                // Drop the previous wallpaper once the new one has covered it.
+                // Completion can happen before createObject returns.
                 Timer {
-                    running: win.shown !== slide && (win.shown?.done ?? false)
+                    running: win.pending === slide && slide.done
                     interval: 0
-                    onTriggered: {
-                        // The old video's player can stop (Wallpaper).
-                        Wallpaper.transitionDone();
-                        slide.destroy();
-                    }
+                    onTriggered: win.commit(slide)
+                }
+
+                // A missing frame or broken file must not retain an incoming
+                // player forever. The last working wallpaper stays visible.
+                Timer {
+                    running: win.pending === slide && !slide.loaded
+                    interval: 30000
+                    onTriggered: win.reject(slide)
                 }
             }
         }

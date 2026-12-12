@@ -83,7 +83,8 @@ Scope {
             readonly property int previewHeight: Theme.sp(225)
             readonly property int spacing: Theme.sp(18)
             readonly property int padding: Theme.sp(24)
-            readonly property real maxWidth: modelData.width * 0.8
+            // (No screen for a moment while the config reloads.)
+            readonly property real maxWidth: (modelData?.width ?? 0) * 0.8
             // Tiles in a row, as many as fit.
             readonly property int perRow: Math.max(1, Math.min(root.addresses.length, Math.floor((maxWidth - padding * 2 + spacing) / (tileWidth + spacing))))
 

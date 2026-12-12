@@ -40,8 +40,11 @@ static SP<Render::ITexture> renderDecorationText(const std::string& text, const 
     int size, const std::string& font, int maxWidth, int weight = 400) {
     auto options = cairo_font_options_create();
     cairo_font_options_set_antialias(options, CAIRO_ANTIALIAS_GRAY);
-    cairo_font_options_set_hint_style(options, CAIRO_HINT_STYLE_FULL);
-    cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_ON);
+    // Slight hinting, as fontconfig's default and the rest of the desktop
+    // (full hinting snaps the outlines to the pixel grid: angular glyphs);
+    // unhinted metrics keep the letters' spacing true to the font.
+    cairo_font_options_set_hint_style(options, CAIRO_HINT_STYLE_SLIGHT);
+    cairo_font_options_set_hint_metrics(options, CAIRO_HINT_METRICS_OFF);
     auto context = pango_font_map_create_context(pango_cairo_font_map_get_default());
     pango_cairo_context_set_font_options(context, options);
     auto layout = pango_layout_new(context);
@@ -174,6 +177,13 @@ bool CHyprBar::inputIsValid() {
 }
 
 void CHyprBar::onMouseButton(Event::SCallbackInfo& info, IPointer::SButtonEvent e) {
+    // The decoration owns this press. Its release can be over a panel or
+    // another monitor, outside inputIsValid()'s titlebar hit test.
+    if (e.state != WL_POINTER_BUTTON_STATE_PRESSED && !m_bTouchEv &&
+        (m_bDraggingThis || m_bDragPending || m_bCancelledDown)) {
+        handleUpEvent(info);
+        return;
+    }
     if (!inputIsValid())
         return;
 
@@ -194,7 +204,7 @@ void CHyprBar::onTouchDown(Event::SCallbackInfo& info, ITouch::SDownEvent e) {
 }
 
 void CHyprBar::onTouchUp(Event::SCallbackInfo& info, ITouch::SUpEvent e) {
-    if (!m_bDragPending || !m_bTouchEv || e.touchID != m_touchId)
+    if ((!m_bDragPending && !m_bCancelledDown) || !m_bTouchEv || e.touchID != m_touchId)
         return;
 
     handleUpEvent(info);
@@ -282,17 +292,19 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
         return;
     }
 
+    info.cancelled   = true;
+    m_bCancelledDown = true;
+
+    // Buttons already target their owning window. Handle them before focus
+    // and raise so minimizing a background window never brings it forward.
+    if (doButtonPress(BARPADDING, BARBUTTONPADDING, HEIGHT, COORDS, BUTTONSRIGHT))
+        return;
+
     if (Desktop::focusState()->window() != PWINDOW)
         Desktop::focusState()->fullWindowFocus(PWINDOW, Desktop::FOCUS_REASON_CLICK);
 
     if (PWINDOW->isFloating())
         Desktop::windowState()->raise(PWINDOW);
-
-    info.cancelled   = true;
-    m_bCancelledDown = true;
-
-    if (doButtonPress(BARPADDING, BARBUTTONPADDING, HEIGHT, COORDS, BUTTONSRIGHT))
-        return;
 
     if (!ON_DOUBLE_CLICK.empty() &&
         std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_lastMouseDown).count() < 400 /* Arbitrary delay I found suitable */) {
@@ -305,7 +317,7 @@ void CHyprBar::handleDownEvent(Event::SCallbackInfo& info, std::optional<ITouch:
 }
 
 void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
-    if (m_pWindow.lock() != Desktop::focusState()->window())
+    if (!m_bDraggingThis && !m_bCancelledDown && m_pWindow.lock() != Desktop::focusState()->window())
         return;
 
     if (m_bCancelledDown)
@@ -314,6 +326,9 @@ void CHyprBar::handleUpEvent(Event::SCallbackInfo& info) {
     m_bCancelledDown = false;
 
     if (m_bDraggingThis) {
+        // Use the final pointer position even when no motion event was
+        // delivered between the last preview and releasing the button.
+        updateSnapZone();
         g_layoutManager->endDragTarget();
         m_bDraggingThis = false;
         if (m_bTouchEv)
@@ -713,9 +728,8 @@ void CHyprBar::evalForWindow(const std::string& chunkTemplate, const std::vector
     HyprlandAPI::invokeHyprctlCommand("eval", chunk);
 }
 
-// The zone of the screen edge the pointer is at (the free area's edge, a bar
-// aside): an edge counts only where no other monitor goes on past it; near
-// a corner (15% of the side) it's the corner's.
+// Every monitor has snap edges, including shared edges. A wider activation
+// band and a little hysteresis avoid precise aiming around panels and seams.
 void CHyprBar::updateSnapZone() {
     const auto MOUSE = g_pInputManager->getMouseCoordsInternal();
 
@@ -729,19 +743,37 @@ void CHyprBar::updateSnapZone() {
         return nullptr;
     };
 
+    auto MON = monitorAt(MOUSE);
+    if (!m_snapZone.empty()) {
+        // Keep a selected edge through a small overshoot onto the adjacent
+        // output. Moving farther still transfers the drag normally.
+        const auto separator = m_snapZone.find('@');
+        const auto previous = m_snapZone.substr(separator + 1);
+        for (auto& m : State::monitorState()->monitors()) {
+            if (!m || !m->m_enabled || m->m_name != previous)
+                continue;
+            constexpr double OVERSHOOT = 12;
+            const CBox band{m->m_position.x - OVERSHOOT, m->m_position.y - OVERSHOOT,
+                m->m_size.x + 2 * OVERSHOOT, m->m_size.y + 2 * OVERSHOOT};
+            if (band.containsPoint(MOUSE))
+                MON = m;
+            break;
+        }
+    }
+
     std::string zone, monitorName;
-    if (const auto MON = monitorAt(MOUSE)) {
-        constexpr double EDGE = 8;
+    if (MON) {
+        const bool retaining = !m_snapZone.empty() && m_snapZone.ends_with("@" + MON->m_name);
+        const double EDGE = retaining ? 40 : 24;
         const auto       REL  = MOUSE - MON->m_position;
         const auto       SIZE = MON->m_size;
         // The edges of the free area: a bar along an edge (kirin's, on the
         // primary monitor's left) moves that edge in; the pointer on the bar
         // is at the edge too.
         const auto       FREE = MON->logicalBoxMinusReserved();
-        // Past the monitor's own edge, another monitor: no edge there.
-        const bool       LEFT  = MOUSE.x <= FREE.x + EDGE && !monitorAt({MON->m_position.x - 2, MOUSE.y});
-        const bool       RIGHT = MOUSE.x >= FREE.x + FREE.w - EDGE && !monitorAt({MON->m_position.x + SIZE.x + 2, MOUSE.y});
-        const bool       TOP   = MOUSE.y <= FREE.y + EDGE && !monitorAt({MOUSE.x, MON->m_position.y - 2});
+        const bool       LEFT  = MOUSE.x <= FREE.x + EDGE;
+        const bool       RIGHT = MOUSE.x >= FREE.x + FREE.w - EDGE;
+        const bool       TOP   = MOUSE.y <= FREE.y + EDGE;
         const double     CORNERY = std::max(60.0, SIZE.y * 0.15);
         const double     CORNERX = std::max(60.0, SIZE.x * 0.1);
 
@@ -801,6 +833,29 @@ eDecorationLayer CHyprBar::getDecorationLayer() {
 
 uint64_t CHyprBar::getDecorationFlags() {
     return DECORATION_ALLOWS_MOUSE_INPUT | (g_pGlobalState->config.barPartOfWindow->value() ? DECORATION_PART_OF_MAIN_WINDOW : 0);
+}
+
+CBox CHyprBar::screenshotBox() {
+    const auto window = m_pWindow.lock();
+    if (!window)
+        return {0, 0, 0, 0};
+    const auto position = window->position(Desktop::View::IGeometric::GEOMETRIC_CURRENT) + window->presentation().floatingOffset();
+    const auto size = window->size(Desktop::View::IGeometric::GEOMETRIC_CURRENT);
+    const auto border = window->presentation().borderSize();
+    CBox box{position.x - border, position.y - border, size.x + 2 * border, size.y + 2 * border};
+    if (!m_hidden && window->m_ruleApplicator->decorate().valueOrDefault() &&
+        Fullscreen::controller()->getFullscreenModes(window).client != Fullscreen::FSMODE_FULLSCREEN &&
+        g_pGlobalState->config.enabled->value() && g_pGlobalState->config.barHeight->value() > 0) {
+        auto title = assignedBoxGlobal();
+        title.translate(window->presentation().floatingOffset());
+        const auto right = std::max(box.x + box.w, title.x + title.w);
+        const auto bottom = std::max(box.y + box.h, title.y + title.h);
+        box.x = std::min(box.x, title.x);
+        box.y = std::min(box.y, title.y);
+        box.w = right - box.x;
+        box.h = bottom - box.y;
+    }
+    return box;
 }
 
 CBox CHyprBar::assignedBoxGlobal() {

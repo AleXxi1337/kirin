@@ -174,7 +174,7 @@ Scope {
                 // Then Hyprland keeps them there and sends a window that opens
                 // meanwhile back to its own (hypr/modules/lock.lua): the lock
                 // screen is see-through.
-                const lua = list.map(m => root.show(m.name, `kirin-lock-${m.name}`)).join(" ") + root.refocus() + ` kirin_lock_guard(${root.homesLua()})`;
+                const lua = `kirin_lock_guard(${root.homesLua()}); ` + list.map(m => root.show(m.name, `kirin-lock-${m.name}`)).join(" ") + root.refocus();
                 if (lua)
                     Quickshell.execDetached(["hyprctl", "eval", lua]);
                 cleared.restart();
@@ -214,6 +214,11 @@ Scope {
         if (Panels.atLogin) {
             lockAtLogin();
             loginGiveUp.start();
+        } else {
+            // Restarted: where the monitors were before a lock is gone with
+            // the old shell. Anything left on the lock workspaces comes
+            // back (hypr/modules/lock.lua).
+            Quickshell.execDetached(["hyprctl", "eval", "if kirin_lock_guard then kirin_lock_guard(nil) end"]);
         }
     }
 
@@ -227,6 +232,7 @@ Scope {
             if (session.locked)
                 return;
             console.warn("kirin: the lock screen didn't come up at login");
+            Quickshell.execDetached(["hyprctl", "eval", "if kirin_lock_guard then kirin_lock_guard(nil) end"]);
             root.clearing = false;
             ctx.fromBoot = false;
             Panels.loginHold = false;
@@ -247,7 +253,7 @@ Scope {
         if (!session.locked)
             return;
         session.locked = false;
-        const lua = "kirin_lock_guard(nil); " + root.saved.map(s => root.show(s.monitor, s.workspace)).join(" ") + root.refocus();
+        const lua = `kirin_lock_restore(${root.homesLua()}, ${JSON.stringify(root.savedFocus)});`;
         if (lua)
             Quickshell.execDetached(["hyprctl", "eval", lua]);
         barBack.restart();
@@ -406,6 +412,7 @@ Scope {
     property bool lockedBeforeSleep: false
 
     function beforeSleep(): void {
+        Idle.sleeping = true;
         sleptAt = Date.now();
         lockedBeforeSleep = session.locked || clearing;
         // The windows and the bar go (locking), then it goes dark; already
@@ -452,6 +459,7 @@ Scope {
     }
 
     function afterSleep(): void {
+        Idle.sleeping = false;
         sleepDelay.running = true;
         ctx.asleep = false;
         if (!session.locked || ctx.unlocking)

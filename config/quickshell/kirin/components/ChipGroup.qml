@@ -23,7 +23,7 @@ Flow {
             readonly property bool active: modelData.value === root.current
 
             implicitWidth: content.implicitWidth + Theme.sp(active ? 24 : 32)
-            implicitHeight: Math.max(32, content.implicitHeight + Theme.sp(12))
+            implicitHeight: Math.max(Theme.px(32), content.implicitHeight + Theme.sp(12))
             radius: Theme.rounding.small
             color: active ? Theme.m3secondaryContainer : "transparent"
             border.width: active ? 0 : 1
@@ -44,7 +44,7 @@ Flow {
                 MaterialIcon {
                     visible: chip.active
                     text: "check"
-                    size: 18
+                    size: Theme.px(18)
                     color: Theme.m3onSecondaryContainer
                     anchors.verticalCenter: parent.verticalCenter
                 }

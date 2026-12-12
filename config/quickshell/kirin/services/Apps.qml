@@ -36,7 +36,7 @@ Singleton {
         const command = entry.command;
         if (!command?.length)
             return;
-        run(entry.runInTerminal ? ["kitty", "-e", ...command] : command, entry.workingDirectory);
+        run(entry.runInTerminal ? ["xdg-terminal-exec", "--", ...command] : command, entry.workingDirectory);
     }
 
     function open(target: string): void {

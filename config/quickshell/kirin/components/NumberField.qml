@@ -13,7 +13,7 @@ Rectangle {
     signal edited(int value)
 
     implicitWidth: Math.max(Theme.sp(72), row.implicitWidth + Theme.sp(24))
-    implicitHeight: Math.max(36, input.implicitHeight + Theme.sp(16))
+    implicitHeight: Math.max(Theme.px(36), input.implicitHeight + Theme.sp(16))
     radius: Theme.rounding.small
     color: Theme.m3surfaceContainerHighest
     border.width: input.activeFocus ? 2 : 0

@@ -19,6 +19,15 @@ Singleton {
     property int unread: 0
     // Arrival time (ms) by notification id; the spec has no timestamp.
     property var times: ({})
+    readonly property int historyLimit: 100
+
+    // Let NotificationServer finish tracking the new object before trimming.
+    onListChanged: Qt.callLater(trimHistory)
+
+    function trimHistory(): void {
+        for (const n of list.slice(historyLimit))
+            n.expire();
+    }
 
     readonly property bool dnd: Config.notifications.dnd
 
@@ -50,7 +59,8 @@ Singleton {
             root.times = t;
             root.now = new Date();
             root.unread += 1;
-            n.closed.connect(() => root.forget(n));
+            const id = n.id;
+            n.closed.connect(() => root.forget(id));
             // Screenshots (grimblast --notify): the screenshot sound instead.
             const screenshot = /grimblast|screenshot/i.test(n.appName ?? "");
             if (screenshot)
@@ -90,8 +100,11 @@ Singleton {
         Quickshell.execDetached(["busctl", "--user", "call", "--", "org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications", "Notify", "susssasa{sv}i", appName, "0", icon, summary, body, "0", "1", "urgency", "y", critical ? "2" : "1", "-1"]);
     }
 
-    function forget(n: var): void {
-        popups = popups.filter(p => p !== n);
+    function forget(id: int): void {
+        popups = popups.filter(p => p.id !== id);
+        const next = Object.assign({}, times);
+        delete next[id];
+        times = next;
     }
 
     // Milliseconds a popup stays; 0: until dismissed (critical ones).
@@ -118,6 +131,7 @@ Singleton {
         popups = [];
         for (const n of server.trackedNotifications.values.slice())
             n.dismiss();
+        times = {};
         unread = 0;
     }
 

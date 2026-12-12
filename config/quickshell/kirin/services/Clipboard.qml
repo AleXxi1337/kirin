@@ -28,6 +28,20 @@ Singleton {
         lister.running = true;
     }
 
+    // Reconcile cached paths with the history instead of retaining every
+    // image ever copied during this shell session.
+    function pruneThumbs(): void {
+        const ids = new Set(entries.filter(e => e.image).slice(0, 30).map(e => e.id));
+        const next = {};
+        for (const id of Object.keys(thumbs)) {
+            if (ids.has(id))
+                next[id] = thumbs[id];
+        }
+        thumbs = next;
+    }
+
+    onEntriesChanged: pruneThumbs()
+
     // Puts an entry back on the clipboard.
     function copy(line: string): void {
         Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | cliphist decode | wl-copy", "sh", line]);
@@ -96,7 +110,7 @@ Singleton {
                 root.entries = text.split("\n").filter(l => l).map(l => root.parse(l));
                 root.loading = false;
                 // Thumbnails for the newest images.
-                thumbnailer.queue = root.entries.filter(e => e.image && !root.thumbs[e.id]).slice(0, 30).map(e => e.line);
+                thumbnailer.queue = root.entries.filter(e => e.image).slice(0, 30).filter(e => !root.thumbs[e.id]).map(e => e.line);
                 thumbnailer.next();
             }
         }
@@ -124,6 +138,8 @@ Singleton {
                 const file = text.trim();
                 if (file) {
                     const id = thumbnailer.current.slice(0, thumbnailer.current.indexOf("\t"));
+                    if (!root.entries.filter(e => e.image).slice(0, 30).some(e => e.id === id))
+                        return;
                     const t = Object.assign({}, root.thumbs);
                     t[id] = file;
                     root.thumbs = t;

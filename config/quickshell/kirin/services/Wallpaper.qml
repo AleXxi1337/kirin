@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "cache.js" as Cache
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -228,7 +229,7 @@ Singleton {
     }
 
     function videoPlaying(screen: var): bool {
-        return videosAllowed && (coverage[screen?.name ?? ""] ?? 0) < 2;
+        return Idle.screenAwake(screen) && videosAllowed && (coverage[screen?.name ?? ""] ?? 0) < 2;
     }
 
     // --- One player for every monitor ----------------------------------------
@@ -294,7 +295,7 @@ Singleton {
     // when coming back from a pause of their own.
 
     // Paused on every monitor.
-    readonly property bool videoStill: !videosAllowed || Quickshell.screens.every(s => (coverage[s.name] ?? 0) >= 2)
+    readonly property bool videoStill: !videosAllowed || !Idle.renderAllowed || Quickshell.screens.every(s => !Idle.screenAwake(s) || (coverage[s.name] ?? 0) >= 2)
 
     // Wall-clock time the video's timeline started at; while still, how far
     // it had got.
@@ -393,7 +394,7 @@ Singleton {
         if (shrinker.queue.some(e => e.path === path && (e.copy || !copy)))
             return;
         if (copy)
-            copied = Object.assign({}, copied, { [path]: true });
+            copied = Cache.put(copied, path, true, 128, [current, displayed]);
         shrinker.queue = shrinker.queue.concat([{ path, copy }]);
         shrinker.next();
     }
@@ -414,10 +415,9 @@ Singleton {
             current = entry.path;
             params = root.copyParams;
             const target = `${root.scaledDir}/${Qt.md5(current)}-${root.copyParams}.mp4`;
-            byCopy[target] = {
-                path: current,
-                params
-            };
+            // Output may finish draining just after process exit. Keep a
+            // small window of runs, not every copy ever requested.
+            byCopy = Cache.put(byCopy, target, { path: current, params }, 4, []);
             // Lines are tab-separated, starting with a word and the copy's
             // path (each line names its own file: by the time it's read
             // the next video may be running):
@@ -442,22 +442,20 @@ Singleton {
                 const path = run.path;
                 if (word === "info") {
                     const [w, h, fps, cw, ch, cf] = rest.map(Number);
-                    root.videoInfo = Object.assign({}, root.videoInfo, {
-                        [path]: {
+                    root.videoInfo = Cache.put(root.videoInfo, path, {
                             width: w,
                             height: h,
                             fps,
                             copyWidth: cw,
                             copyHeight: ch,
                             copyFps: cf
-                        }
-                    });
+                    }, 128, [root.current, root.displayed]);
                     return;
                 }
                 if (word === "busy")
                     root.making = path;
                 if (word === "ok")
-                    root.videos = Object.assign({}, root.videos, { [path]: copy });
+                    root.videos = Cache.put(root.videos, path, copy, 128, [root.current, root.displayed]);
                 // No copy needed (any more): the original.
                 if (word === "orig" && root.videos[path]) {
                     const next = Object.assign({}, root.videos);
@@ -465,7 +463,7 @@ Singleton {
                     root.videos = next;
                 }
                 if (!root.decided[path])
-                    root.decided = Object.assign({}, root.decided, { [path]: true });
+                    root.decided = Cache.put(root.decided, path, true, 128, [root.current, root.displayed]);
             }
         }
 
@@ -474,7 +472,7 @@ Singleton {
             // Failed or not: play what there is (unless the settings have
             // changed since, and it was stopped for that).
             if (params === root.copyParams && !root.decided[current])
-                root.decided = Object.assign({}, root.decided, { [current]: true });
+                root.decided = Cache.put(root.decided, current, true, 128, [root.current, root.displayed]);
             Qt.callLater(next);
         }
     }
@@ -523,8 +521,8 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 if (text.trim() === "ok") {
-                    root.scaled = Object.assign({}, root.scaled, { [scaler.current]: scaler.target });
-                    root.scaledSizes = Object.assign({}, root.scaledSizes, { [scaler.current]: scaler.size });
+                    root.scaled = Cache.put(root.scaled, scaler.current, scaler.target, 128, [root.current, root.displayed]);
+                    root.scaledSizes = Cache.put(root.scaledSizes, scaler.current, scaler.size, 128, [root.current, root.displayed]);
                 }
                 Qt.callLater(scaler.next);
             }

@@ -73,10 +73,11 @@ Scope {
                 // it appears.
                 readonly property bool animating: opacity > 0.01
 
-                x: root.target.x - win.modelData.x
-                y: root.target.y - win.modelData.y
-                width: root.target.width
-                height: root.target.height
+                // (Null for a moment while the config reloads.)
+                x: (root.target?.x ?? 0) - (win.modelData?.x ?? 0)
+                y: (root.target?.y ?? 0) - (win.modelData?.y ?? 0)
+                width: root.target?.width ?? 0
+                height: root.target?.height ?? 0
                 radius: HyprLook.rounding
                 color: Qt.alpha(Theme.m3primary, 0.16)
                 border.width: 2

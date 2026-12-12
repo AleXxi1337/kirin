@@ -13,7 +13,7 @@ Rectangle {
     property bool background: true
     signal clicked
 
-    implicitHeight: Math.max(56, Theme.size.labelLarge + Theme.sp(36))
+    implicitHeight: Math.max(Theme.px(44), Theme.size.labelLarge + Theme.sp(28))
     radius: height / 2
     color: active && background ? Theme.m3secondaryContainer : "transparent"
 
@@ -28,6 +28,7 @@ Rectangle {
         spacing: Theme.sp(12)
 
         MaterialIcon {
+            size: Theme.px(24)
             text: root.icon
             fill: root.active
             color: root.active ? Theme.m3onSecondaryContainer : Theme.m3onSurfaceVariant

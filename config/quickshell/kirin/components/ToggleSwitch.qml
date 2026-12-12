@@ -9,8 +9,20 @@ Item {
     property bool checked
     signal toggled(bool checked)
 
-    implicitWidth: 52
-    implicitHeight: 32
+    // Its size: with the text by default (Theme.px); the bar's are 1.
+    property real k: Theme.px(100) / 100
+
+    implicitWidth: Math.round(52 * k)
+    implicitHeight: Math.round(32 * k)
+
+    // Drawn at 52 × 32, scaled.
+    Item {
+        id: body
+
+        width: 52
+        height: 32
+        scale: root.k
+        transformOrigin: Item.TopLeft
 
     Rectangle {
         anchors.fill: parent
@@ -31,7 +43,7 @@ Item {
         // The centre is animated, not x: x also depends on the (animated)
         // diameter, and a Behavior on x restarted on every frame of the size
         // change, so the thumb stalled midway after a click.
-        property real center: root.checked ? root.width - root.height / 2 : root.height / 2
+        property real center: root.checked ? body.width - body.height / 2 : body.height / 2
 
         width: diameter
         height: diameter
@@ -87,5 +99,6 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         onClicked: root.toggled(!root.checked)
+    }
     }
 }

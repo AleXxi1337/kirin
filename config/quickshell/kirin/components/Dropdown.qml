@@ -15,7 +15,7 @@ Item {
     readonly property var currentOption: options.find(o => o.value === current) ?? null
 
     implicitWidth: Math.max(Theme.sp(150), label.implicitWidth + arrow.width + Theme.sp(36))
-    implicitHeight: Math.max(40, label.implicitHeight + Theme.sp(16))
+    implicitHeight: Math.max(Theme.px(40), label.implicitHeight + Theme.sp(16))
 
     Rectangle {
         id: field
@@ -63,12 +63,33 @@ Item {
     Popup {
         id: popup
 
-        y: root.height + 4
+        // Under the field; above it when the window has no room below
+        // (and more above). Never taller than the room on its side.
+        property bool up: false
+        property real room: Theme.sp(320)
+        readonly property real wanted: Math.min(list.contentHeight + Theme.sp(16), Theme.sp(320))
+
+        y: up ? -height - 4 : root.height + 4
         width: Math.max(root.width, Theme.sp(160))
-        height: Math.min(list.contentHeight + Theme.sp(16), Theme.sp(320))
+        height: Math.min(wanted, room)
         padding: 0
         modal: false
         closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        onAboutToShow: {
+            const win = root.Window.window;
+            if (!win) {
+                up = false;
+                room = Theme.sp(320);
+                return;
+            }
+            const top = root.mapToItem(null, 0, 0).y;
+            const margin = Theme.sp(8);
+            const below = win.height - (top + root.height + 4) - margin;
+            const above = top - 4 - margin;
+            up = wanted > below && above > below;
+            room = Math.max(Theme.sp(80), up ? above : below);
+        }
 
         onOpened: list.positionViewAtIndex(Math.max(0, root.options.findIndex(o => o.value === root.current)), ListView.Center)
 
@@ -103,6 +124,8 @@ Item {
                 type: Anim.FastSpatial
             }
         }
+        // Grows from the field's side.
+        transformOrigin: up ? Popup.Bottom : Popup.Top
         exit: Transition {
             Anim {
                 property: "opacity"
@@ -131,7 +154,7 @@ Item {
                 readonly property bool active: modelData.value === root.current
 
                 width: ListView.view.width
-                height: Math.max(40, optionLabel.implicitHeight + Theme.sp(16))
+                height: Math.max(Theme.px(40), optionLabel.implicitHeight + Theme.sp(16))
                 color: active ? Theme.m3secondaryContainer : "transparent"
 
                 StyledText {

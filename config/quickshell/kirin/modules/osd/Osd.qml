@@ -226,6 +226,7 @@ Scope {
                                     height: Theme.sp(180)
 
                                     ValueSlider {
+                                        track: 16
                                         anchors.centerIn: parent
                                         width: parent.height
                                         height: parent.width

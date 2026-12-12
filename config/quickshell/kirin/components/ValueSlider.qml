@@ -40,8 +40,12 @@ Item {
 
     readonly property real handleX: ratio * (width - 4) + 2 - handleWidth / 2
 
+    // The track's thickness: with the text by default (Theme.px); the
+    // bar's and the OSD's keep 16.
+    property int track: Theme.px(16)
+
     implicitWidth: 240
-    implicitHeight: 44
+    implicitHeight: Theme.px(44)
 
     function valueAt(x: real): real {
         const r = Math.max(0, Math.min(1, x / width));
@@ -62,10 +66,10 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         x: 0
         width: Math.max(0, root.handleX - root.gap)
-        height: 16
+        height: root.track
         color: Theme.m3primary
-        topLeftRadius: 8
-        bottomLeftRadius: 8
+        topLeftRadius: root.track / 2
+        bottomLeftRadius: root.track / 2
         topRightRadius: 2
         bottomRightRadius: 2
     }
@@ -75,12 +79,12 @@ Item {
         anchors.verticalCenter: parent.verticalCenter
         x: root.handleX + root.handleWidth + root.gap
         width: Math.max(0, root.width - x)
-        height: 16
+        height: root.track
         color: Theme.m3secondaryContainer
         topLeftRadius: 2
         bottomLeftRadius: 2
-        topRightRadius: 8
-        bottomRightRadius: 8
+        topRightRadius: root.track / 2
+        bottomRightRadius: root.track / 2
     }
 
     Rectangle {

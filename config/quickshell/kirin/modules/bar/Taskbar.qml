@@ -95,6 +95,23 @@ Item {
     // Windows asking for attention, by address, until they're focused.
     property var urgent: ({})
 
+    // Release a window's capture before asking the compositor to close it.
+    property var closing: ({})
+
+    onWindowsChanged: {
+        const present = new Set(windows.map(w => root.bare(w.address)));
+        const pending = Object.assign({}, closing);
+        let changed = false;
+        for (const address of Object.keys(pending)) {
+            if (!present.has(address)) {
+                delete pending[address];
+                changed = true;
+            }
+        }
+        if (changed)
+            closing = pending;
+    }
+
     // An app's height for its number of windows.
     function heightFor(n: int): real {
         return cell + (Math.min(Math.max(n, 1), maxStack) - 1) * stackStep;
@@ -176,7 +193,19 @@ Item {
     function call(fn: string, wins: var): void {
         if (!wins.length)
             return;
-        Quickshell.execDetached(["hyprctl", "eval", wins.map(w => `${fn}('${hex(w.address)}')`).join("; ")]);
+        // Copy addresses while the toplevels still exist; the deferred call
+        // must not retain window objects that can be destroyed meanwhile.
+        const addresses = wins.map(w => hex(w.address));
+        const command = ["hyprctl", "eval", addresses.map(address => `${fn}('${address}')`).join("; ")];
+        if (fn === "kirin_taskbar_close") {
+            const pending = Object.assign({}, closing);
+            for (const address of addresses)
+                pending[bare(address)] = true;
+            closing = pending;
+            Qt.callLater(() => Quickshell.execDetached(command));
+        } else {
+            Quickshell.execDetached(command);
+        }
     }
 
     function entryOf(appId: string): var {
@@ -207,6 +236,37 @@ Item {
         // Active: the next of its windows (in the order they opened).
         const i = wins.findIndex(w => w.activated);
         call("kirin_taskbar_focus", [wins[(i + 1) % wins.length]]);
+    }
+
+    // Hover activation keeps the file with its source application. Dropping
+    // on the bar itself must not report a successful transfer.
+    component FileHover: DropArea {
+        id: hover
+
+        property bool activated: false
+        signal fileEntered
+        signal activate
+
+        enabled: !root.dragging
+        onEntered: drag => {
+            drag.accepted = drag.hasUrls || drag.formats.includes("application/x-moz-file");
+            activated = false;
+            if (drag.accepted)
+                fileEntered();
+        }
+        onDropped: drop => {
+            drop.accepted = false;
+            activated = true;
+        }
+
+        Timer {
+            interval: 500
+            running: hover.containsDrag && !hover.activated
+            onTriggered: {
+                hover.activated = true;
+                hover.activate();
+            }
+        }
     }
 
     Flickable {
@@ -333,7 +393,7 @@ Item {
                         anchors.fill: parent
                         radius: width / 2
                         color: Theme.m3onSurface
-                        opacity: (mouse.containsMouse || app.dragging) && !app.active ? 0.1 : 0
+                        opacity: (mouse.containsMouse || fileHover.containsDrag || app.dragging) && !app.active ? 0.1 : 0
 
                         Behavior on opacity {
                             Anim {
@@ -470,12 +530,30 @@ Item {
                         }
                     }
 
+                    FileHover {
+                        id: fileHover
+
+                        anchors.fill: parent
+                        onFileEntered: {
+                            app.menuWanted = false;
+                            if (Panels.barCard && Panels.barCard !== card)
+                                Panels.barCard.close();
+                        }
+                        onActivate: {
+                            if (app.wins.length === 1)
+                                root.call("kirin_taskbar_drag_focus", app.wins);
+                            else if (app.wins.length > 1)
+                                card.show();
+                        }
+                    }
+
                     // The previews, or the menu.
                     BarCard {
                         id: card
 
                         owner: app
-                        ownerHovered: mouse.containsMouse && !app.dragging
+                        ownerHovered: mouse.containsMouse && !app.dragging && !fileHover.containsDrag
+                        pinned: fileHover.containsDrag || previews.dragAddress !== ""
                         cardOffset: root.cardOffset
                         bounds: root.bounds
                         padding: Theme.sp(app.menuWanted ? 8 : 12)
@@ -521,7 +599,21 @@ Item {
         property var wins: []
         // Captures run only while the card is up.
         property bool shown: false
+        property string dragAddress: ""
         signal done
+
+        onShownChanged: {
+            if (!shown)
+                dragAddress = "";
+            // A close can be cancelled by the app (e.g. unsaved changes).
+            // A freshly opened card may capture that window again.
+            if (shown) {
+                const pending = Object.assign({}, root.closing);
+                for (const window of wins)
+                    delete pending[root.bare(window.address)];
+                root.closing = pending;
+            }
+        }
 
         readonly property int thumbWidth: Theme.sp(240)
         readonly property real maxListHeight: Math.max(Theme.sp(240), (root.bounds?.height ?? 800) * 0.75)
@@ -637,18 +729,23 @@ Item {
                         height: preview.thumbHeight
                         radius: Theme.rounding.medium
                         color: Theme.m3surfaceContainerHigh
-                        border.width: preview.modelData.activated ? 2 : 0
+                        border.width: preview.modelData.activated || previewDrop.containsDrag ? 2 : 0
                         border.color: Theme.m3primary
 
-                        ScreencopyView {
+                        Loader {
                             id: capture
 
                             anchors.centerIn: parent
-                            width: Math.min(implicitWidth, parent.width)
-                            height: Math.min(implicitHeight, parent.height)
-                            captureSource: list.shown ? preview.modelData.wayland ?? null : null
-                            live: list.shown
-                            constraintSize: Qt.size(thumb.width, thumb.height)
+                            width: Math.min(item?.implicitWidth ?? parent.width, parent.width)
+                            height: Math.min(item?.implicitHeight ?? parent.height, parent.height)
+                            active: list.shown && root.windows.includes(preview.modelData)
+                                && !!preview.modelData?.wayland && !root.closing[root.bare(preview.modelData.address)]
+
+                            sourceComponent: ScreencopyView {
+                                captureSource: preview.modelData?.wayland ?? null
+                                live: true
+                                constraintSize: Qt.size(thumb.width, thumb.height)
+                            }
                         }
 
                         // Nothing captured (yet): the app's icon.
@@ -656,7 +753,7 @@ Item {
                             anchors.centerIn: parent
                             width: Math.round(40 * Theme.fontScale)
                             height: width
-                            visible: !capture.hasContent
+                            visible: !(capture.item?.hasContent ?? false)
                             themed: false
                             appId: root.appIdOf(preview.modelData)
                             entry: root.entryOf(appId)
@@ -709,6 +806,22 @@ Item {
                                     list.done();
                                 }
                             }
+                        }
+                    }
+
+                    FileHover {
+                        id: previewDrop
+
+                        anchors.fill: parent
+                        enabled: list.shown && !root.dragging
+                        onFileEntered: list.dragAddress = preview.modelData.address
+                        onContainsDragChanged: {
+                            if (!containsDrag && list.dragAddress === preview.modelData?.address)
+                                list.dragAddress = "";
+                        }
+                        onActivate: {
+                            root.call("kirin_taskbar_drag_focus", [preview.modelData]);
+                            list.done();
                         }
                     }
                 }

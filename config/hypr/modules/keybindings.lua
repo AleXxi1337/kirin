@@ -34,7 +34,8 @@ local function arrow(direction)
 	end
 end
 
-local shots = "~/Pictures/Screenshots/$(date +%Y-%m-%d_%H-%M-%S).png"
+local shots = 'python3 "$HOME/.config/quickshell/kirin/scripts/screenshot.py" '
+local shot_log = ' 2>>"${XDG_RUNTIME_DIR:-/tmp}/kirin-screenshot.log"'
 
 local single = {
 	{ id = "launcher", keys = "SUPER + SPACE", run = hl.dsp.exec_cmd("qs -c kirin ipc call launcher toggle") },
@@ -48,8 +49,8 @@ local single = {
 	{ id = "column_narrower", keys = "SUPER + minus", run = tiling(hl.dsp.layout("colresize -0.1")) },
 	{ id = "column_wider", keys = "SUPER + equal", run = tiling(hl.dsp.layout("colresize +0.1")) },
 	{ id = "column_center", keys = "SUPER + X", run = tiling(hl.dsp.layout("center")) },
-	{ id = "screenshot_area", keys = "Print", run = hl.dsp.exec_cmd("grimblast --notify --freeze copysave area " .. shots) },
-	{ id = "screenshot_screen", keys = "SHIFT + Print", run = hl.dsp.exec_cmd("grimblast --notify copysave output " .. shots) },
+	{ id = "screenshot_area", keys = "Print", run = hl.dsp.exec_cmd(shots .. "area" .. shot_log) },
+	{ id = "screenshot_screen", keys = "SHIFT + Print", run = hl.dsp.exec_cmd(shots .. "output" .. shot_log) },
 }
 
 local workspace_go, workspace_move = {}, {}
@@ -75,6 +76,11 @@ local groups = {
 	{ id = "wheel_workspaces", mods = "SUPER", keys = {
 		{ "mouse_down", tiling(hl.dsp.focus({ workspace = "e+1" })) }, { "mouse_up", tiling(hl.dsp.focus({ workspace = "e-1" })) },
 	} },
+	-- The window under the pointer dragged with the left button held
+	-- (anywhere on it, not only by its titlebar).
+	{ id = "drag_window", mods = "SUPER", opts = { mouse = true }, keys = {
+		{ "mouse:272", hl.dsp.window.drag() },
+	} },
 	-- The wheel scrolls the strip of columns.
 	{ id = "wheel_columns", mods = "SUPER + SHIFT", keys = {
 		{ "mouse_down", tiling(hl.dsp.layout("move +col")) }, { "mouse_up", tiling(hl.dsp.layout("move -col")) },
@@ -88,9 +94,9 @@ function kirin_apply_shortcuts(changed)
 	changed = type(changed) == "table" and changed or {}
 	for _, b in ipairs(made) do pcall(function() b:remove() end) end
 	made = {}
-	local function bind(keys, run)
+	local function bind(keys, run, opts)
 		if type(keys) ~= "string" or keys == "" then return end
-		local ok, b = pcall(hl.bind, keys, run)
+		local ok, b = pcall(hl.bind, keys, run, opts)
 		if ok and b then made[#made + 1] = b end
 	end
 	for _, a in ipairs(single) do
@@ -103,7 +109,7 @@ function kirin_apply_shortcuts(changed)
 		if mods == nil then mods = g.mods end
 		-- Off (no modifier: bare arrows or numbers would be taken from apps).
 		if type(mods) == "string" and mods ~= "" then
-			for _, k in ipairs(g.keys) do bind(mods .. " + " .. k[1], k[2]) end
+			for _, k in ipairs(g.keys) do bind(mods .. " + " .. k[1], k[2], g.opts) end
 		end
 	end
 end

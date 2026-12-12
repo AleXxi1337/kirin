@@ -146,6 +146,7 @@ Item {
                 }
 
                 ValueSlider {
+                    track: 16
                     anchors.left: low.right
                     anchors.leftMargin: Theme.sp(8)
                     anchors.right: high.left

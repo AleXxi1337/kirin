@@ -24,6 +24,7 @@ Singleton {
     property alias media: adapter.media
     property alias input: adapter.input
     property alias update: adapter.update
+    property alias storage: adapter.storage
 
     // True once the file has been read (or created), so consumers don't act on
     // defaults that are about to be replaced by the user's values.
@@ -108,10 +109,11 @@ Singleton {
                 // Font for shell windows; "sans-serif" follows the system default.
                 property string fontFamily: "sans-serif"
                 // Body text size in points; other text scales with it.
-                property real fontSize: 10.5
-                // Multipliers for paddings/gaps and corner radii, 1 = 100%.
-                property real spacing: 1
-                property real rounding: 1
+                property real fontSize: 8.5
+                // Multipliers for paddings/gaps and corner radii, 1 = 100%
+                // (the sizes written in the code).
+                property real spacing: 0.8
+                property real rounding: 0.75
                 // Shape of icon backgrounds (notifications, launcher): 0 square,
                 // 1 round.
                 property real iconRoundness: 1
@@ -252,8 +254,14 @@ Singleton {
             // Settings → Update (services/Updates.qml; on NixOS also read, as
             // root, by kirin-update.service: nix/update.nix).
             property JsonObject update: JsonObject {
-                // Keep only the last `keep` systems after updating.
+                // Clean up old systems after updating (as Storage says).
                 property bool cleanup: true
+            }
+
+            // Settings → Storage (services/Storage.qml; on NixOS also read, as
+            // root, by kirin-cleanup.service: nix/update.nix).
+            property JsonObject storage: JsonObject {
+                // The systems the cleanup keeps (weekly, and after updating).
                 property int keep: 5
             }
 

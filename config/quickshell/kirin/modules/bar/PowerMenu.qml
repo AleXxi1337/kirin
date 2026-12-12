@@ -28,7 +28,7 @@ Item {
         }
     }
 
-    // An action without a command is shown greyed out ("Soon").
+    // An action without a command or callback is shown greyed out ("Soon").
     readonly property var actions: [
         {
             icon: "lock",
@@ -38,7 +38,12 @@ Item {
         {
             icon: "bedtime",
             label: "Suspend",
-            command: ["systemctl", "suspend"]
+            execute: () => Idle.sleep()
+        },
+        {
+            icon: "save",
+            label: "Hibernate",
+            command: ["systemctl", "hibernate"]
         },
         {
             icon: "restart_alt",
@@ -54,10 +59,13 @@ Item {
     ]
 
     function run(action: var): void {
-        if (!action.command)
+        if (!action.command && !action.execute)
             return;
         card.close();
-        Quickshell.execDetached(action.command);
+        if (action.execute)
+            action.execute();
+        else
+            Quickshell.execDetached(action.command);
     }
 
     // "up 3 h 12 min", read when the card opens.
@@ -91,7 +99,8 @@ Item {
         ownerHovered: root.ownerHovered && card.open
         cardOffset: root.cardOffset
         bounds: root.bounds
-        cardWidth: Theme.sp(200) + padding * 2
+        // Its text decides its width: with the text size.
+        cardWidth: Theme.px(200) + padding * 2
         padding: Theme.sp(12)
 
         Column {
@@ -123,10 +132,10 @@ Item {
                     id: row
 
                     required property var modelData
-                    readonly property bool usable: modelData.command !== null
+                    readonly property bool usable: !!modelData.command || !!modelData.execute
 
                     width: parent.width
-                    height: 44
+                    height: Theme.px(44)
 
                     Rectangle {
                         anchors.fill: parent
@@ -140,15 +149,15 @@ Item {
                             anchors.left: parent.left
                             anchors.leftMargin: Theme.sp(4)
                             anchors.verticalCenter: parent.verticalCenter
-                            width: 34
-                            height: 34
+                            width: Theme.px(34)
+                            height: Theme.px(34)
                             radius: Theme.iconRadius(width)
                             color: row.modelData.danger ? Qt.alpha(Theme.m3error, 0.18) : Theme.m3surfaceContainerHighest
 
                             MaterialIcon {
                                 anchors.centerIn: parent
                                 text: row.modelData.icon
-                                size: 20
+                                size: Theme.px(20)
                                 color: row.modelData.danger ? Theme.m3error : Theme.m3onSurfaceVariant
                             }
                         }

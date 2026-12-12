@@ -280,6 +280,8 @@ Item {
                 }
 
                 ToggleSwitch {
+                    // The bar keeps its full size.
+                    k: 1
                     id: toggle
 
                     anchors.right: parent.right

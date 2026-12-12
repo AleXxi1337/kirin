@@ -56,6 +56,7 @@ class CHyprBar : public IHyprWindowDecoration {
 
     void                               updateRules();
     void                               onConfigReloaded();
+    CBox                               screenshotBox();
 
     WP<CHyprBar>                       m_self;
 

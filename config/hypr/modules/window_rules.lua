@@ -53,9 +53,30 @@ hl.layer_rule({
 	no_anim = true,
 })
 
+-- So does kirin's password prompt (its dimming fades in by itself).
+hl.layer_rule({
+	name = "kirin-polkit-no-anim",
+	match = { namespace = "^kirin-polkit$" },
+	no_anim = true,
+})
+
+-- And the screen sharing picker.
+hl.layer_rule({
+	name = "kirin-share-picker-no-anim",
+	match = { namespace = "^kirin-share-picker$" },
+	no_anim = true,
+})
+
 -- So do the bar's cards.
 hl.layer_rule({
 	name = "kirin-bar-card-no-anim",
 	match = { namespace = "^kirin-bar-card$" },
 	no_anim = true,
+})
+
+-- Screenshot selection draws its own rounded outline over the frozen frame.
+hl.layer_rule({
+    name = "kirin-screenshot-no-anim",
+    match = { namespace = "^kirin-screenshot$" },
+    no_anim = true,
 })

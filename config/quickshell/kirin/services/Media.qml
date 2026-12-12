@@ -5,25 +5,37 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
 
-// What's playing, from any MPRIS player (Spotify, browsers, mpv, …), for
-// the media card (modules/media). The player shown: one that's playing,
-// Spotify first; else the one that played last. Media keys come here too
-// (hypr/modules/keybindings.lua), and so does the card's "show yourself".
+// What's playing, for the media card (modules/media), the bar and the lock
+// screen: only from the apps listed in `apps` (MPRIS players of anything
+// else — browsers, mpv… — are ignored). The player shown: one that's
+// playing, in the list's order; else the one that played last. Media keys
+// come here too (hypr/modules/keybindings.lua), and so does the card's
+// "show yourself".
 Singleton {
     id: root
 
-    readonly property var players: Mpris.players.values
+    // The apps whose players kirin shows, matched (case aside) against a
+    // player's desktop entry and its name. Add one here to have it too.
+    readonly property list<string> apps: ["spotify"]
+
+    // Which of `apps` a player is ("" for none).
+    function appOf(p: var): string {
+        const id = `${p?.desktopEntry ?? ""} ${p?.identity ?? ""}`.toLowerCase();
+        return apps.find(a => id.includes(a)) ?? "";
+    }
+
+    // The listed apps' players, in the list's order.
+    readonly property var players: Mpris.players.values.filter(p => appOf(p) !== "").sort((a, b) => apps.indexOf(appOf(a)) - apps.indexOf(appOf(b)))
     // The one that played last, for when none is playing.
     property MprisPlayer lastPlaying: null
 
     readonly property MprisPlayer player: {
-        const playing = players.filter(p => p.isPlaying);
-        const pick = playing.find(p => isSpotify(p)) ?? playing[0];
+        const pick = players.find(p => p.isPlaying);
         if (pick)
             return pick;
         if (lastPlaying && players.includes(lastPlaying))
             return lastPlaying;
-        return players.find(p => isSpotify(p)) ?? players[0] ?? null;
+        return players[0] ?? null;
     }
 
     onPlayerChanged: {
@@ -40,26 +52,54 @@ Singleton {
         }
     }
 
-    readonly property bool hasTrack: !!player && (player.trackTitle ?? "") !== ""
+    // A song to show: none until the player names it (Spotify, starting,
+    // has a player but no song yet: no empty card).
+    readonly property bool hasTrack: !!player && title !== ""
     readonly property bool playing: player?.isPlaying ?? false
-    readonly property string title: player?.trackTitle ?? ""
+    readonly property string title: (player?.trackTitle ?? "").trim()
     readonly property string artist: player?.trackArtist ?? ""
-    readonly property string art: player?.trackArtUrl ?? ""
+    // The cover, as a local file. A player's may be on the web (Spotify's):
+    // fetched first (curl), as Qt's own loading from the web can crash the
+    // shell when the config reloads while a cover is still on its way.
+    property string art: ""
+    readonly property string artUrl: player?.trackArtUrl ?? ""
+    readonly property string artDir: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/kirin-covers`
+
+    onArtUrlChanged: fetchArt()
+    Component.onCompleted: fetchArt()
+
+    function fetchArt(): void {
+        const url = artUrl;
+        if (!/^https?:\/\//.test(url)) {
+            art = url;
+            return;
+        }
+        art = "";
+        artFetch.url = url;
+        artFetch.file = `${artDir}/${Qt.md5(url)}`;
+        artFetch.running = false;
+        artFetch.running = true;
+    }
+
+    Process {
+        id: artFetch
+
+        property string url
+        property string file
+
+        // Kept while fresh (a song comes back), older ones dropped.
+        command: ["sh", "-c", 'mkdir -p "$1" && find "$1" -type f -mmin +720 -delete; [ -s "$2" ] || { curl -sfL --max-time 15 -o "$2.part" -- "$3" && mv "$2.part" "$2"; }; [ -s "$2" ]', "sh", root.artDir, file, url]
+        onExited: code => {
+            if (code === 0 && url === root.artUrl)
+                root.art = `file://${file}`;
+        }
+    }
     // Seconds.
     readonly property real length: player?.lengthSupported ? player.length : 0
     readonly property real position: player?.positionSupported ? player.position : 0
 
-    // Where it comes from, for the card's badge: Spotify, a browser, or
-    // neither (no badge).
-    function isSpotify(p: var): bool {
-        return /spotify/i.test(`${p?.desktopEntry ?? ""} ${p?.identity ?? ""}`);
-    }
-
-    function isBrowser(p: var): bool {
-        return /firefox|librewolf|zen|chrom|brave|vivaldi|opera|edge|epiphany|falkon/i.test(`${p?.desktopEntry ?? ""} ${p?.identity ?? ""}`);
-    }
-
-    readonly property string source: isSpotify(player) ? "spotify" : isBrowser(player) ? "browser" : ""
+    // Which app it is, for the card's badge ("" for none).
+    readonly property string source: appOf(player)
     // The app's id, for its symbol (SymbolIcon).
     readonly property string sourceApp: player?.desktopEntry || (player?.identity ?? "").toLowerCase()
 

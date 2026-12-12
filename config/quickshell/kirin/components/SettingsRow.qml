@@ -10,6 +10,7 @@ Item {
     property string icon
     property string title
     property string subtitle
+    property bool wrapTitle: false
     property alias trailing: trailingSlot.data
     default property alias content: below.data
 
@@ -33,6 +34,7 @@ Item {
             MaterialIcon {
                 visible: root.icon
                 text: root.icon
+                size: Theme.px(24)
                 color: Theme.m3onSurfaceVariant
             }
 
@@ -43,6 +45,7 @@ Item {
                 StyledText {
                     Layout.fillWidth: true
                     text: root.title
+                    wrapMode: root.wrapTitle ? Text.Wrap : Text.NoWrap
                     font.pixelSize: Theme.size.bodyLarge
                 }
 
@@ -67,7 +70,8 @@ Item {
 
             visible: children.length > 0
             Layout.fillWidth: true
-            Layout.leftMargin: root.icon ? 40 : 0
+            // Under the text, past the icon.
+            Layout.leftMargin: root.icon ? Theme.px(24) + Theme.sp(16) : 0
             spacing: Theme.sp(8)
         }
     }

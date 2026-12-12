@@ -477,30 +477,6 @@ Singleton {
         onExited: flagCheck.running = true
     }
 
-    property bool cleaning: false
-    property string cleanupResult: ""
-
-    function cleanupNow(): void {
-        if (cleaning)
-            return;
-        cleaning = true;
-        cleanupResult = "";
-        cleaner.running = true;
-    }
-
-    Process {
-        id: cleaner
-
-        command: ["sh", "-c", "systemctl start kirin-cleanup.service && journalctl -u kirin-cleanup.service -n 30 -o cat --no-pager | grep -i 'freed' | tail -1"]
-        stdout: StdioCollector {
-            id: cleanerOut
-        }
-        onExited: code => {
-            root.cleaning = false;
-            root.cleanupResult = code === 0 ? (cleanerOut.text.trim() || "Done") : "Didn't run";
-        }
-    }
-
     // --- State: the last check, the version notified about ---------------------
 
     FileView {

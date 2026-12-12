@@ -11,6 +11,8 @@ import qs.modules.lock
 import qs.modules.media
 import qs.modules.notifications
 import qs.modules.osd
+import qs.modules.picker
+import qs.modules.polkit
 import qs.modules.settings
 import qs.modules.snap
 import qs.modules.switcher
@@ -35,6 +37,12 @@ ShellRoot {
         Radios.running;
         // Checks for updates once a day.
         Updates.running;
+        // GTK apps in kirin's colours and mode.
+        Gtk.running;
+        // kitty in kirin's colours and sizes.
+        Kitty.running;
+        // fastfetch's config, which kitty shows.
+        Fastfetch.running;
     }
 
     Background {}
@@ -47,4 +55,7 @@ ShellRoot {
     Lock {}
     SnapPreview {}
     Switcher {}
+    PolkitDialog {}
+    SharePicker {}
+    ScreenshotPicker {}
 }

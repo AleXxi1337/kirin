@@ -1,4 +1,6 @@
+import json
 import os
+import signal
 import subprocess
 import time
 
@@ -34,12 +36,44 @@ class ShellService:
         """Running and answering IPC (its config has loaded)."""
         return self._qs("ipc", "show").returncode == 0
 
+    @staticmethod
+    def _layer_pids() -> set[int]:
+        """Processes showing kirin's layers (the bar, the wallpaper…) in
+        Hyprland. A shell Quickshell brought back after a crash isn't in
+        `qs list`, but its layers are there."""
+        if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            return set()
+        try:
+            out = subprocess.run(["hyprctl", "layers", "-j"], capture_output=True, text=True, timeout=5).stdout
+            monitors = json.loads(out or "{}")
+        except (OSError, subprocess.SubprocessError, ValueError):
+            return set()
+        pids = set()
+        for monitor in monitors.values():
+            for level in monitor.get("levels", {}).values():
+                for layer in level:
+                    if str(layer.get("namespace", "")).startswith("kirin-") and layer.get("pid"):
+                        pids.add(int(layer["pid"]))
+        pids.discard(os.getpid())
+        return pids
+
     def stop(self, timeout: float = 5.0) -> None:
-        if not self.running():
-            return
-        self._qs("kill")
+        if self.running():
+            self._qs("kill")
+            deadline = time.monotonic() + timeout
+            while self.running() and time.monotonic() < deadline:
+                time.sleep(0.1)
+        # Any other kirin shell still on screen (one restarted after a
+        # crash): stopped too, so the new one is the only one.
+        stray = self._layer_pids()
+        for pid in stray:
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except OSError:
+                pass
         deadline = time.monotonic() + timeout
-        while self.running() and time.monotonic() < deadline:
+        while stray and time.monotonic() < deadline:
+            stray = {p for p in stray if os.path.exists(f"/proc/{p}")}
             time.sleep(0.1)
 
     def start(self, timeout: float = 10.0) -> bool:

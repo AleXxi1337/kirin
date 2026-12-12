@@ -3,6 +3,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import Quickshell.Io
+import Quickshell.Hyprland
 
 // What happens while nobody uses the machine (Settings → Power), like
 // macOS: on battery the screen dims, then turns off, then the machine locks
@@ -29,9 +31,61 @@ Singleton {
     // drawn in software, then back to how it was set.
     // kirin turned the screen off (and must turn it on).
     property bool screenOff: false
+    property bool sleeping: false
+    property var outputs: ({})
+    readonly property bool renderAllowed: !sleeping && !screenOff && (Object.keys(outputs).length === 0 || Object.values(outputs).some(on => on))
+
+    function screenAwake(screen: var): bool {
+        return renderAllowed && (outputs[screen?.name ?? ""] ?? true);
+    }
+
+    // Also notice DPMS changes made outside kirin. Keep this separate from
+    // display configuration so polling cannot reapply monitor settings.
+    function refreshOutputs(): void {
+        if (!sleeping && !outputProbe.running)
+            outputProbe.running = true;
+    }
+
+    onSleepingChanged: {
+        if (!sleeping)
+            refreshOutputs();
+    }
+
+    Process {
+        id: outputProbe
+        running: true
+        command: ["hyprctl", "monitors", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const next = {};
+                    for (const monitor of JSON.parse(text))
+                        next[monitor.name] = monitor.dpmsStatus !== false && !monitor.disabled;
+                    root.outputs = next;
+                } catch (e) {}
+            }
+        }
+    }
+
+    Timer {
+        running: !root.sleeping
+        interval: 5000
+        repeat: true
+        onTriggered: root.refreshOutputs()
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event: HyprlandEvent): void {
+            if (event.name.startsWith("monitor") || event.name === "dpms")
+                root.refreshOutputs();
+        }
+    }
 
     function screen(on: bool): void {
         screenOff = !on;
+        if (on)
+            outputs = {};
         const lua = on ? `hl.dispatch(hl.dsp.dpms({ action = "on" }))
             local was = hl.get_config("cursor.no_hardware_cursors")
             hl.config({ cursor = { no_hardware_cursors = 1 } })

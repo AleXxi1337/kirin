@@ -119,7 +119,7 @@ Item {
                 }
             }
 
-            Flickable {
+            ListView {
                 id: listView
 
                 // Clear all: the cards slide out one after another, then the
@@ -143,7 +143,7 @@ Item {
                     // The last card's slide (staggered ones after the 8th go
                     // together, they're out of sight anyway).
                     PauseAnimation {
-                        duration: listView.duration + Math.min(entries.count - 1, 8) * listView.stagger
+                        duration: listView.duration + Math.min(listView.count - 1, 8) * listView.stagger
                     }
                     NumberAnimation {
                         target: listView
@@ -165,11 +165,10 @@ Item {
                 width: parent.width
                 // Folding down to the empty state's height, which takes its place.
                 height: {
-                    const full = Math.min(cards.implicitHeight, card.listMax);
+                    const full = Math.min(contentHeight, card.listMax);
                     return Math.round(full + (empty.implicitHeight - full) * fold);
                 }
                 contentWidth: width
-                contentHeight: cards.implicitHeight
                 clip: true
                 boundsBehavior: Flickable.DragAndOvershootBounds
 
@@ -177,141 +176,130 @@ Item {
                     flickable: listView
                 }
 
-                Column {
-                    id: cards
+                cacheBuffer: 0
+                model: ScriptModel {
+                    values: Notifs.list
+                }
+
+                // One card. Dismissed it slides right and fades, then
+                // its room folds up and only then it goes.
+                delegate: Item {
+                    id: entry
+
+                    required property var modelData
+                    required property int index
+                    property bool leaving: false
+                    property real fold: 0
+                    readonly property real gap: index < listView.count - 1 ? Theme.sp(8) : 0
 
                     width: listView.width
-                    // Each card carries its gap below it, so it can fold.
-                    spacing: 0
+                    height: Math.round((notif.implicitHeight + gap) * (1 - fold))
+                    // Only while folding: during the slide it would cut
+                    // the card at its old edge.
+                    clip: fold > 0
 
-                    Repeater {
-                        id: entries
+                    function leave(after: var): void {
+                        if (leaving)
+                            return;
+                        leaving = true;
+                        done = after;
+                        away.start();
+                    }
 
-                        model: ScriptModel {
-                            values: Notifs.list
+                    property var done: null
+
+                    Connections {
+                        target: listView
+
+                        function onClearingChanged(): void {
+                            if (listView.clearing)
+                                slideOut.start();
                         }
+                    }
 
-                        // One card. Dismissed it slides right and fades, then
-                        // its room folds up and only then it goes.
-                        Item {
-                            id: entry
+                    // Clear all: just the slide, the list folds as one.
+                    SequentialAnimation {
+                        id: slideOut
 
-                            required property var modelData
-                            required property int index
-                            property bool leaving: false
-                            property real fold: 0
-                            readonly property real gap: index < entries.count - 1 ? Theme.sp(8) : 0
-
-                            width: cards.width
-                            height: Math.round((notif.implicitHeight + gap) * (1 - fold))
-                            // Only while folding: during the slide it would cut
-                            // the card at its old edge.
-                            clip: fold > 0
-
-                            function leave(after: var): void {
-                                if (leaving)
-                                    return;
-                                leaving = true;
-                                done = after;
-                                away.start();
+                        PauseAnimation {
+                            duration: Math.min(entry.index, 8) * listView.stagger
+                        }
+                        ParallelAnimation {
+                            NumberAnimation {
+                                target: notif
+                                property: "x"
+                                to: listView.width * 0.5
+                                duration: listView.duration
+                                easing.type: Easing.InCubic
                             }
-
-                            property var done: null
-
-                            Connections {
-                                target: listView
-
-                                function onClearingChanged(): void {
-                                    if (listView.clearing)
-                                        slideOut.start();
-                                }
+                            NumberAnimation {
+                                target: notif
+                                property: "opacity"
+                                to: 0
+                                duration: listView.duration
+                                easing.type: Easing.InQuad
                             }
+                        }
+                    }
 
-                            // Clear all: just the slide, the list folds as one.
-                            SequentialAnimation {
-                                id: slideOut
+                    SequentialAnimation {
+                        id: away
 
-                                PauseAnimation {
-                                    duration: Math.min(entry.index, 8) * listView.stagger
-                                }
-                                ParallelAnimation {
-                                    NumberAnimation {
-                                        target: notif
-                                        property: "x"
-                                        to: cards.width * 0.5
-                                        duration: listView.duration
-                                        easing.type: Easing.InCubic
-                                    }
-                                    NumberAnimation {
-                                        target: notif
-                                        property: "opacity"
-                                        to: 0
-                                        duration: listView.duration
-                                        easing.type: Easing.InQuad
-                                    }
-                                }
+                        ParallelAnimation {
+                            NumberAnimation {
+                                target: notif
+                                property: "x"
+                                to: listView.width * 0.5
+                                duration: listView.duration
+                                easing.type: Easing.InCubic
                             }
-
-                            SequentialAnimation {
-                                id: away
-
-                                ParallelAnimation {
-                                    NumberAnimation {
-                                        target: notif
-                                        property: "x"
-                                        to: cards.width * 0.5
-                                        duration: listView.duration
-                                        easing.type: Easing.InCubic
-                                    }
-                                    NumberAnimation {
-                                        target: notif
-                                        property: "opacity"
-                                        to: 0
-                                        duration: listView.duration
-                                        easing.type: Easing.InQuad
-                                    }
-                                }
-                                NumberAnimation {
-                                    target: entry
-                                    property: "fold"
-                                    to: 1
-                                    duration: listView.duration
-                                    easing.type: Easing.InOutCubic
-                                }
-                                ScriptAction {
-                                    script: {
-                                        if (entry.done)
-                                            entry.done();
-                                    }
-                                }
+                            NumberAnimation {
+                                target: notif
+                                property: "opacity"
+                                to: 0
+                                duration: listView.duration
+                                easing.type: Easing.InQuad
                             }
-
-                            NotificationCard {
-                                id: notif
-
-                                width: cards.width
-                                height: implicitHeight
-                                notification: entry.modelData
-
-                                dismissHandler: () => entry.leave(() => Notifs.dismiss(entry.modelData))
-                                activateHandler: () => {
-                                    const n = entry.modelData;
-                                    const action = (n?.actions ?? []).find(a => a.identifier === "default");
-                                    if (!action) {
-                                        Notifs.hidePopup(n);
-                                        return;
-                                    }
-                                    action.invoke();
-                                    if (!n.resident)
-                                        entry.leave(() => Notifs.dismiss(n));
-                                }
-                                invokeHandler: action => {
-                                    const n = entry.modelData;
-                                    action.invoke();
-                                    if (!n.resident)
-                                        entry.leave(() => Notifs.dismiss(n));
-                                }
+                        }
+                        NumberAnimation {
+                            target: entry
+                            property: "fold"
+                            to: 1
+                            duration: listView.duration
+                            easing.type: Easing.InOutCubic
+                        }
+                        ScriptAction {
+                            script: {
+                                if (entry.done)
+                                    entry.done();
                             }
+                        }
+                    }
+
+                    NotificationCard {
+                        id: notif
+
+                        width: listView.width
+                        height: implicitHeight
+                        notification: entry.modelData
+
+                        dismissHandler: () => entry.leave(() => Notifs.dismiss(entry.modelData))
+                        activateHandler: () => {
+                            const n = entry.modelData;
+                            const action = (n?.actions ?? []).find(a => a.identifier === "default");
+                            if (!action) {
+                                Notifs.hidePopup(n);
+                                return;
+                            }
+                            action.invoke();
+                            if (!n.resident)
+                                entry.leave(() => Notifs.dismiss(n));
+                        }
+                        invokeHandler: action => {
+                            const n = entry.modelData;
+                            action.invoke();
+                            if (!n.resident)
+                                entry.leave(() => Notifs.dismiss(n));
                         }
                     }
                 }

@@ -9,6 +9,7 @@ end
 function kirin_apply_colors(c)
 	if type(c) ~= "table" or not c.primary then return end
 
+	-- Keep the focus outline distinct; titlebars follow the terminal surface.
 	hl.config({
 		general = {
 			col = {
@@ -22,7 +23,7 @@ function kirin_apply_colors(c)
 		hl.config({
 			plugin = {
 				hyprbars = {
-					bar_color = rgba(c.surface_container),
+					bar_color = rgba(c.surface),
 					col = { text = rgba(c.on_surface) },
 				},
 			},

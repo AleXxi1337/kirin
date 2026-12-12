@@ -1,6 +1,7 @@
 pragma Singleton
 
 import QtQuick
+import "cache.js" as Cache
 import Quickshell
 import Quickshell.Io
 
@@ -88,9 +89,7 @@ Singleton {
     function remember(image: string, color: string): void {
         if (!image || !color || sources[image] === color)
             return;
-        const next = Object.assign({}, sources);
-        next[image] = color;
-        sources = next;
+        sources = Cache.put(sources, image, color, 128, [Wallpaper.imageFor(Wallpaper.displayed)]);
         sourcesFile.setText(JSON.stringify(sources, null, 2) + "\n");
     }
 
@@ -198,7 +197,7 @@ Singleton {
         printErrors: false
         onLoaded: {
             try {
-                root.sources = Object.assign(JSON.parse(text()), root.sources);
+                root.sources = Cache.trim(Object.assign(JSON.parse(text()), root.sources), 128, [Wallpaper.imageFor(Wallpaper.displayed)]);
             } catch (e) {}
         }
     }
