@@ -211,6 +211,7 @@ Item {
             height: span ? Wallpaper.desktop.height : root.height
             source: root.blurred && Wallpaper.displayed ? `file://${Wallpaper.fileFor(Wallpaper.displayed)}` : ""
             fillMode: Image.PreserveAspectCrop
+            autoTransform: true
             sourceSize: Qt.size(width * dpr, height * dpr)
             asynchronous: true
         }

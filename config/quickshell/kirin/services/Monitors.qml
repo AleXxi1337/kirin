@@ -360,7 +360,9 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
-                    root.list = JSON.parse(text);
+                    const monitors = JSON.parse(text);
+                    if (JSON.stringify(monitors) !== JSON.stringify(root.list))
+                        root.list = monitors;
                     root.loaded = true;
                 } catch (e) {
                     console.warn("kirin: can't read hyprctl monitors");

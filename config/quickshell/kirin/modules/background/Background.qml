@@ -75,11 +75,9 @@ Variants {
             }
             pending = slideComponent.createObject(win.contentItem, {
                 path,
-                file: Wallpaper.isVideo(path) ? Wallpaper.imageFor(path) : Wallpaper.fileFor(path),
+                file: Qt.binding(() => Wallpaper.isVideo(path) ? Wallpaper.imageFor(path) : Wallpaper.fileFor(path)),
                 type: shown ? Config.wallpaper.transition.type : "fade"
             });
-            if (pending && Wallpaper.isVideo(path))
-                pending.file = Qt.binding(() => Wallpaper.imageFor(path));
         }
 
         Component.onCompleted: show(Wallpaper.displayed)
@@ -144,10 +142,12 @@ Variants {
                         anchors.fill: parent
                         source: slide.file ? `file://${slide.file}` : ""
                         fillMode: Image.PreserveAspectCrop
+                        autoTransform: true
                         // modelData is briefly null while a monitor is being removed.
                         readonly property real dpr: win.modelData?.devicePixelRatio ?? 1
                         sourceSize: Qt.size(width * dpr, height * dpr)
                         asynchronous: true
+                        retainWhileLoading: true
                         // Kept in Qt's image cache: the lock screen draws the same
                         // file at the same size and gets it from there at once,
                         // with no blank frame.
@@ -158,7 +158,7 @@ Variants {
                                 Qt.callLater(() => win.reject(slide));
                                 return;
                             }
-                            if (status !== Image.Ready)
+                            if (status !== Image.Ready || slide.loaded)
                                 return;
                             slide.loaded = true;
                             if (slide.type === "circle")

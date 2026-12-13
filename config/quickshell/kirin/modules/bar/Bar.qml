@@ -15,8 +15,9 @@ import qs.services
 // the cursor pushed against the edge reaches it.
 // Top: the distribution's logo (click: the session menu). Bottom: the clock.
 Variants {
+    readonly property string primaryName: Monitors.primary?.name ?? ""
     // Recreated on the new primary monitor when it changes.
-    model: Quickshell.screens.filter(s => s.name === Monitors.primary?.name)
+    model: Quickshell.screens.filter(s => s.name === primaryName)
 
     PanelWindow {
         id: bar
